@@ -24,7 +24,7 @@ button { cursor: pointer; }
   display: flex; align-items: center; gap: 24px;
   padding: 12px 20px; border-bottom: 1px solid var(--line); background: #0b0c0e;
 }
-.brand { font-weight: 800; letter-spacing: .12em; display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.brand { color: inherit; text-decoration: none; font-weight: 800; letter-spacing: .12em; display: flex; align-items: center; gap: 8px; font-size: 15px; }
 .brand .thin { font-weight: 300; color: var(--accent); }
 .brand .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
 .tabs { display: flex; gap: 4px; }

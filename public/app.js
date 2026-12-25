@@ -1265,6 +1265,17 @@ $('#scanBtn').onclick = async () => {
 
 // ---------- events ----------
 $$('.tabs button').forEach((b) => (b.onclick = () => { minimisePlayer(); $('.filters').classList.remove('open'); setView(b.dataset.view); }));
+// Logo goes home without reloading, so whatever is playing keeps playing.
+$('.brand').onclick = (e) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey) return; // still allow "open in new tab"
+  e.preventDefault();
+  clearTimeout(searchTimer);
+  $('#search').value = state.query = '';
+  minimisePlayer();
+  $('.filters').classList.remove('open');
+  setView('curated');
+  $('#view-curated').scrollTop = 0;
+};
 $('#pMin').onclick = minimisePlayer;
 $('.screen').addEventListener('click', expandPlayer);
 $('.ptitle > div').addEventListener('click', expandPlayer);
