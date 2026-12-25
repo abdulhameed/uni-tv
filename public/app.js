@@ -114,6 +114,14 @@ function report(c, ok) {
   api('/api/report', { id: c.id, ok }).catch(() => {});
 }
 
+// ---------- small screens ----------
+const phone = matchMedia('(max-width: 720px), (max-height: 500px) and (pointer: coarse)');
+const touch = matchMedia('(pointer: coarse)');
+if (touch.matches) $('#search').placeholder = 'Search channels…';
+// Shrink the player to a bar so the page underneath can be used while it keeps playing.
+function minimisePlayer() { if (phone.matches && state.current) $('#player').classList.add('mini'); }
+function expandPlayer() { $('#player').classList.remove('mini'); }
+
 // ---------- views ----------
 function setView(v) {
   state.view = v;
@@ -123,7 +131,7 @@ function setView(v) {
   if (v === 'browse') renderBrowse();
   if (v === 'recordings') renderRecordings();
   if (v === 'account') renderAccount();
-  if (v === 'chat') { chatUnread = 0; updateChatDot(); ensureName(); scrollChat(true); $('#chatInput').focus(); }
+  if (v === 'chat') { chatUnread = 0; updateChatDot(); ensureName(); scrollChat(true); if (!touch.matches) $('#chatInput').focus(); }
 }
 
 // ----- curated -----
@@ -384,6 +392,15 @@ function teardown() {
   video.load();
 }
 
+function startPlayback() {
+  video.play().catch((err) => {
+    if (err.name !== 'NotAllowedError') return;
+    clearTimeout(stallTimer); // waiting for a tap, not a dead stream
+    overlay('<button class="btn" id="tapPlay">▶ Tap to play</button>');
+    $('#tapPlay').onclick = () => { overlay(null); video.play().catch(() => {}); };
+  });
+}
+
 function loadScript(src) {
   return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
 }
@@ -396,7 +413,8 @@ async function play(c, fromList) {
   if (fromList) state.list = fromList;
   state.current = c;
   teardown();
-  $('#player').classList.remove('hidden');
+  $('#player').classList.remove('hidden', 'mini');
+  $('.filters').classList.remove('open');
   renderPlayerInfo();
   markPlaying();
 
@@ -425,7 +443,7 @@ async function play(c, fromList) {
   } else if (window.Hls && Hls.isSupported()) {
     hls = new Hls({ liveDurationInfinity: true, backBufferLength: 30, manifestLoadingMaxRetry: 2, levelLoadingMaxRetry: 2 });
     let recovered = false;
-    hls.on(Hls.Events.MANIFEST_PARSED, () => { fillQuality(); video.play().catch(() => {}); });
+    hls.on(Hls.Events.MANIFEST_PARSED, () => { fillQuality(); startPlayback(); });
     hls.on(Hls.Events.LEVEL_SWITCHED, updateQualityLabel);
     hls.on(Hls.Events.ERROR, (_, d) => {
       if (!d.fatal) return;
@@ -440,6 +458,7 @@ async function play(c, fromList) {
     hls.attachMedia(video);
   } else {
     video.src = c.play;
+    startPlayback();
   }
 }
 
@@ -753,7 +772,7 @@ function renderIdentity() {
   const btn = $('#accountBtn');
   const u = session.user;
   btn.classList.toggle('in', !!u);
-  btn.innerHTML = u ? `<span class="uav" style="${avatarStyle(u.username)}">${esc(u.username[0].toUpperCase())}</span>${esc(u.username)}` : 'Sign in';
+  btn.innerHTML = u ? `<span class="uav" style="${avatarStyle(u.username)}">${esc(u.username[0].toUpperCase())}</span><span class="uname">${esc(u.username)}</span>` : 'Sign in';
   $('#myName').textContent = u ? u.username : me.canPost ? (me.name || 'set a name') : 'guest (sign in to chat)';
   const ph = u || me.canPost;
   $('#chatInput').placeholder = ph ? 'Say something…' : 'Sign in to chat…';
@@ -780,7 +799,7 @@ async function afterAuthChange() {
   if (state.view === 'account') session.user ? renderAccount() : setView('curated');
 }
 
-$('#accountBtn').onclick = () => (session.user ? setView('account') : openAuth('login'));
+$('#accountBtn').onclick = () => (session.user ? (minimisePlayer(), setView('account')) : openAuth('login'));
 
 // ----- sign in / sign up modal -----
 const auth = { mode: 'login', challenge: null, worker: null, turnstileToken: null, turnstileId: null };
@@ -1066,7 +1085,12 @@ $('#pClose').onclick = closePlayer;
 $('#pPrev').onclick = () => zap(-1);
 $('#pNext').onclick = () => zap(1);
 $('#pFav').onclick = () => state.current && toggleFav(state.current.id);
-$('#pFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : $('.screen').requestFullscreen());
+$('#pFull').onclick = () => {
+  if (document.fullscreenElement) return document.exitFullscreen();
+  const screen = $('.screen');
+  if (screen.requestFullscreen) screen.requestFullscreen();
+  else video.webkitEnterFullscreen?.();
+};
 $('#pPip').onclick = () => {
   const p = document.pictureInPictureElement ? document.exitPictureInPicture() : video.requestPictureInPicture?.();
   p?.catch(() => toast('Picture in picture isn’t available here.'));
@@ -1240,7 +1264,15 @@ $('#scanBtn').onclick = async () => {
 };
 
 // ---------- events ----------
-$$('.tabs button').forEach((b) => (b.onclick = () => setView(b.dataset.view)));
+$$('.tabs button').forEach((b) => (b.onclick = () => { minimisePlayer(); $('.filters').classList.remove('open'); setView(b.dataset.view); }));
+$('#pMin').onclick = minimisePlayer;
+$('.screen').addEventListener('click', expandPlayer);
+$('.ptitle > div').addEventListener('click', expandPlayer);
+$('#search').addEventListener('focus', minimisePlayer);
+$('#filterBtn').onclick = () => $('.filters').classList.add('open');
+$('#filterDone').onclick = () => $('.filters').classList.remove('open');
+// The virtual list only draws visible rows, so redraw when its height changes (rotation, player bar).
+new ResizeObserver(() => state.view === 'browse' && drawRows()).observe($('#list'));
 
 let searchTimer;
 $('#search').addEventListener('input', (e) => {
