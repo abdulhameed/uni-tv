@@ -30,6 +30,15 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(REC_DIR, { recursive: true });
 
 // ---------- Channels & health ----------
+if (!fs.existsSync(PLAYLIST)) {
+  console.error(
+    `\nPlaylist not found: ${PLAYLIST}\n\n` +
+      'Uni TV does not ship with a playlist. Either:\n' +
+      '  - put an M3U file at "Global TV.m3u" in the project folder, or\n' +
+      '  - point to one: PLAYLIST=/path/to/playlist.m3u npm start\n'
+  );
+  process.exit(1);
+}
 const channels = parse(PLAYLIST);
 const byId = new Map(channels.map((c) => [c.id, c]));
 console.log(`Loaded ${channels.length} channels from ${path.basename(PLAYLIST)}`);
